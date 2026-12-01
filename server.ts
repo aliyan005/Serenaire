@@ -1,3 +1,4 @@
+
 import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,9 +28,10 @@ const __dirname = path.dirname(__filename);
 
 export function createApp() {
   const app = express();
+
   app.set('trust proxy', 1);
 
-  // Capture exact raw body for webhook signature verification while enforcing strict JSON body limit
+  // Capture exact raw body for webhook signature verification
   app.use(
     express.json({
       limit: '1mb',
@@ -62,23 +64,30 @@ export function createApp() {
   return app;
 }
 
+// Export the Express application for Vercel
+export const app = createApp();
+
 async function startServer() {
-  const app = createApp();
   const isProd = process.env.NODE_ENV === 'production';
   const port = Number(process.env.PORT ?? 3000);
 
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
+
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
     });
+
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
+
     app.use(express.static(distDir));
+
     app.use((_req, res) => {
       const indexFile = path.join(distDir, 'index.html');
+
       if (fs.existsSync(indexFile)) {
         res.sendFile(indexFile);
       } else {
@@ -87,6 +96,7 @@ async function startServer() {
     });
   }
 
+  // Run the schema probe only when starting the traditional server
   void probeSupabaseSchema();
 
   app.listen(port, '0.0.0.0', () => {
@@ -94,7 +104,8 @@ async function startServer() {
   });
 }
 
-if (process.env.VITEST !== 'true') {
+// Start the local/traditional server, but let Vercel manage its own requests
+if (process.env.VITEST !== 'true' && process.env.VERCEL !== '1') {
   startServer().catch((err) => {
     console.error('Failed to start SERENAIRE server:', err);
     process.exit(1);
