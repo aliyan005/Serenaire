@@ -47,9 +47,11 @@ export function ExplorePage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   useEffect(() => {
-    apiRequest<{ destinations: DestinationDto[] }>('/api/destinations').then((res) =>
-      setDestinations(res.destinations)
-    );
+    apiRequest<{ destinations: DestinationDto[] }>('/api/destinations')
+      .then((res) => setDestinations(res.destinations))
+      .catch(() => {
+        // Ignore destination filter preload error
+      });
   }, []);
 
   useEffect(() => {
@@ -84,6 +86,11 @@ export function ExplorePage() {
         setHotels(res.hotels);
         setTotal(res.total);
         setTotalPages(res.totalPages);
+      })
+      .catch(() => {
+        if (!active) return;
+        setHotels([]);
+        setTotal(0);
       })
       .finally(() => {
         if (active) setLoading(false);

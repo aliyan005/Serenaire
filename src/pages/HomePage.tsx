@@ -42,6 +42,9 @@ export function HomePage() {
         setFeaturedHotels(featRes.hotels);
         setValueHotels(valRes.hotels);
       })
+      .catch(() => {
+        // Keep home sections rendered if API is temporarily unavailable
+      })
       .finally(() => {
         if (active) setLoading(false);
       });

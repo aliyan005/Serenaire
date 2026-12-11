@@ -5,6 +5,8 @@ export interface UserProfile {
   fullName: string;
   email: string;
   phone?: string;
+  emailVerified?: boolean;
+  phoneVerified?: boolean;
   preferredLanguage: 'en' | 'ur';
   roles: UserRole[];
   isSuspended: boolean;

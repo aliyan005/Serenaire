@@ -1,6 +1,8 @@
 function cleanEnvValue(raw: unknown): string {
   if (typeof raw !== 'string') return '';
-  return raw.trim().replace(/^['"]|['"]$/g, '');
+  const cleaned = raw.trim().replace(/^['"]|['"]$/g, '');
+  if (/^<[^>]+>$/.test(cleaned)) return '';
+  return cleaned;
 }
 
 function normalizeSupabaseUrl(raw: unknown): string {

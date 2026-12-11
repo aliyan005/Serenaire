@@ -1,26 +1,26 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
-import { rateLimit, requireAuth, type AuthenticatedRequest } from '../lib/auth';
-import { dbStore } from '../lib/store';
+import { rateLimit, requireAuth, type AuthenticatedRequest } from '../lib/auth.js';
+import { dbStore } from '../lib/store.js';
 import {
   syncPaymentUpdateToSupabase,
   syncRefundToSupabase,
-} from '../lib/supabaseSync';
-import { calculateBookingCommission, quoteRoomAvailability } from '../services/bookingEngine';
+} from '../lib/supabaseSync.js';
+import { calculateBookingCommission, quoteRoomAvailability } from '../services/bookingEngine.js';
 import {
   getPaymentProvidersStatus,
   parseSafepayWebhookEvent,
   resolveAppBaseUrl,
   verifySafepayWebhookRequest,
   verifyWebhookSignature,
-} from '../services/paymentService';
+} from '../services/paymentService.js';
 import {
   createOrReusePaymentSession,
   logRejectedWebhookSignature,
   processVerifiedSafepayWebhook,
-} from '../services/paymentOrchestrator';
-import type { RefundRecord } from '../types/domain';
+} from '../services/paymentOrchestrator.js';
+import type { RefundRecord } from '../types/domain.js';
 
 export const bookingsRouter = Router();
 

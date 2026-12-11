@@ -14,14 +14,14 @@ for (const envFile of ['.env.local', '.env']) {
   }
 }
 
-import { publicRouter } from './server/routes/public';
-import { authRouter } from './server/routes/auth';
-import { bookingsRouter } from './server/routes/bookings';
-import { customerRouter } from './server/routes/customer';
-import { ownerRouter } from './server/routes/owner';
-import { adminRouter } from './server/routes/admin';
+import { publicRouter } from './server/routes/public.js';
+import { authRouter } from './server/routes/auth.js';
+import { bookingsRouter } from './server/routes/bookings.js';
+import { customerRouter } from './server/routes/customer.js';
+import { ownerRouter } from './server/routes/owner.js';
+import { adminRouter } from './server/routes/admin.js';
 
-import { probeSupabaseSchema } from './server/lib/supabaseSync';
+import { probeSupabaseSchema } from './server/lib/supabaseSync.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -105,7 +105,7 @@ async function startServer() {
 }
 
 // Start the local/traditional server, but let Vercel manage its own requests
-if (process.env.VITEST !== 'true' && process.env.VERCEL !== '1') {
+if (process.env.VITEST !== 'true' && !process.env.VERCEL) {
   startServer().catch((err) => {
     console.error('Failed to start SERENAIRE server:', err);
     process.exit(1);

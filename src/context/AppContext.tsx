@@ -86,6 +86,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setToken(null);
         setUser(null);
         setSavedIds([]);
+      } else if (event === 'PASSWORD_RECOVERY') {
+        if (session?.access_token) {
+          void syncToken(session.access_token);
+        }
+        window.history.pushState({}, '', '/reset-password');
+        setFullPath('/reset-password');
       } else if (session?.access_token) {
         void syncToken(session.access_token);
       }

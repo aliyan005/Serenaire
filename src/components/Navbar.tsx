@@ -77,18 +77,43 @@ export function Navbar() {
           })}
         </nav>
 
-        {/* Zone 3: Single Primary Action + Mobile Menu Trigger */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <a
-            href="/account"
-            onClick={(e) => {
-              e.preventDefault();
-              go('/account');
-            }}
-            className="btn-serenaire btn-serenaire-primary !px-3.5 !py-2.5 text-xs sm:!px-5 sm:!py-3 sm:text-sm"
-          >
-            {user ? copy.nav.account : copy.nav.signIn}
-          </a>
+        {/* Zone 3: Sign In / Sign Up or Account Action + Mobile Menu Trigger */}
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          {user ? (
+            <a
+              href="/account"
+              onClick={(e) => {
+                e.preventDefault();
+                go('/account');
+              }}
+              className="btn-serenaire btn-serenaire-primary !px-3.5 !py-2 text-xs sm:!px-5 sm:!py-2.5 sm:text-sm"
+            >
+              {copy.nav.account}
+            </a>
+          ) : (
+            <>
+              <a
+                href="/signin"
+                onClick={(e) => {
+                  e.preventDefault();
+                  go('/signin');
+                }}
+                className="btn-serenaire btn-serenaire-ghost !px-3 !py-2 text-xs sm:!px-4 sm:!py-2.5 sm:text-sm"
+              >
+                {copy.nav.signIn}
+              </a>
+              <a
+                href="/signup"
+                onClick={(e) => {
+                  e.preventDefault();
+                  go('/signup');
+                }}
+                className="btn-serenaire btn-serenaire-primary !px-3.5 !py-2 text-xs sm:!px-4 sm:!py-2.5 sm:text-sm"
+              >
+                {copy.nav.signUp}
+              </a>
+            </>
+          )}
 
           <button
             type="button"
@@ -126,6 +151,27 @@ export function Navbar() {
           })}
 
           <div className="pt-3 flex items-center gap-2.5">
+            {!user && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => go('/signin')}
+                  className="btn-serenaire btn-serenaire-ghost !py-2 !px-3.5 text-xs flex-1"
+                >
+                  {copy.nav.signIn}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => go('/signup')}
+                  className="btn-serenaire btn-serenaire-primary !py-2 !px-3.5 text-xs flex-1"
+                >
+                  {copy.nav.signUp}
+                </button>
+              </>
+            )}
+          </div>
+
+          <div className="pt-2 flex items-center gap-2.5">
             <button
               type="button"
               onClick={toggleTheme}

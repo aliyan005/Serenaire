@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
-import { getLocalAccountById, requireAuth, updateLocalProfile, type AuthenticatedRequest } from '../lib/auth';
-import { dbStore } from '../lib/store';
+import { requireAuth, updateResolvedProfile, type AuthenticatedRequest } from '../lib/auth.js';
+import { dbStore } from '../lib/store.js';
 
 export const customerRouter = Router();
 customerRouter.use(requireAuth);
@@ -160,18 +160,13 @@ const profileUpdateSchema = z.object({
   preferredLanguage: z.enum(['en', 'ur']).optional(),
 });
 
-customerRouter.patch('/profile', (req: AuthenticatedRequest, res) => {
+customerRouter.patch('/profile', async (req: AuthenticatedRequest, res) => {
   const parsed = profileUpdateSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid profile fields.' });
     return;
   }
 
-  const updated = updateLocalProfile(req.auth!.userId, parsed.data);
-  if (!updated) {
-    const existing = getLocalAccountById(req.auth!.userId);
-    res.json({ profile: existing?.profile ?? null });
-    return;
-  }
-  res.json({ profile: updated });
+  const profile = await updateResolvedProfile(req.auth!, parsed.data);
+  res.json({ profile });
 });

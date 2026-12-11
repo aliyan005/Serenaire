@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { dbStore } from '../lib/store';
+import { dbStore } from '../lib/store.js';
 import {
   isWebhookEventAlreadyProcessedInSupabase,
   syncBookingPaymentBundleToSupabase,
@@ -7,15 +7,15 @@ import {
   syncPaymentTransactionToSupabase,
   syncPaymentUpdateToSupabase,
   syncRefundToSupabase,
-} from '../lib/supabaseSync';
-import { calculateBookingCommission } from './bookingEngine';
+} from '../lib/supabaseSync.js';
+import { calculateBookingCommission } from './bookingEngine.js';
 import {
   getSafepayEnvironment,
   initiateGatewayPayment,
   sanitizeGatewayPayload,
   type ParsedSafepayWebhook,
   type PaymentInitiationResult,
-} from './paymentService';
+} from './paymentService.js';
 import type {
   BookingRecord,
   CommissionRecord,
@@ -24,7 +24,7 @@ import type {
   PaymentRecord,
   PaymentTransactionRecord,
   RefundRecord,
-} from '../types/domain';
+} from '../types/domain.js';
 
 function recordPaymentAudit(
   entry: Omit<PaymentAuditLogRecord, 'id' | 'createdAt'>

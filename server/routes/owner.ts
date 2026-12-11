@@ -1,8 +1,13 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
-import { requireAuth, requireRole, type AuthenticatedRequest } from '../lib/auth';
-import { dbStore } from '../lib/store';
+import {
+  grantOwnerRoleToUser,
+  requireAuth,
+  requireRole,
+  type AuthenticatedRequest,
+} from '../lib/auth.js';
+import { dbStore } from '../lib/store.js';
 
 export const ownerRouter = Router();
 
@@ -36,7 +41,7 @@ const onboardingSchema = z.object({
   initialRoomMaxGuests: z.coerce.number().int().min(1).max(10),
 });
 
-ownerRouter.post('/register-property', requireAuth, (req: AuthenticatedRequest, res) => {
+ownerRouter.post('/register-property', requireAuth, async (req: AuthenticatedRequest, res) => {
   const parsed = onboardingSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Please complete all required property and verification fields.' });
@@ -60,8 +65,19 @@ ownerRouter.post('/register-property', requireAuth, (req: AuthenticatedRequest, 
     dbStore.owners.unshift(owner);
   }
 
-  if (!req.auth!.roles.includes('hotel_owner')) {
-    req.auth!.roles.push('hotel_owner');
+  let updatedUser;
+  try {
+    updatedUser = await grantOwnerRoleToUser(req.auth!, {
+      businessName: data.businessName,
+      city: data.city,
+      businessRegistrationNo: data.businessRegistrationNo,
+      verificationDocumentPath: data.verificationDocumentRef,
+    });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : 'Unable to persist hotel owner role.';
+    res.status(500).json({ error: message });
+    return;
   }
 
   const now = new Date().toISOString();
@@ -118,7 +134,7 @@ ownerRouter.post('/register-property', requireAuth, (req: AuthenticatedRequest, 
   };
   dbStore.rooms.unshift(room);
 
-  res.status(201).json({ owner, hotel, room });
+  res.status(201).json({ owner, hotel, room, user: updatedUser });
 });
 
 ownerRouter.use(requireRole('hotel_owner', 'admin', 'super_admin'));

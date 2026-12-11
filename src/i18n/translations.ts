@@ -23,6 +23,7 @@ export const UI_COPY: Record<
       about: string;
       account: string;
       signIn: string;
+      signUp: string;
       admin: string;
     };
     hero: {
@@ -80,6 +81,7 @@ export const UI_COPY: Record<
       about: 'About',
       account: 'My Account',
       signIn: 'Sign In',
+      signUp: 'Sign Up',
       admin: 'Admin',
     },
     hero: {
@@ -140,6 +142,7 @@ export const UI_COPY: Record<
       about: 'تعارف و رابطہ',
       account: 'میرا اکاؤنٹ',
       signIn: 'سائن ان',
+      signUp: 'سائن اپ',
       admin: 'ایڈمن',
     },
     hero: {

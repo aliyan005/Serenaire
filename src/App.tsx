@@ -13,6 +13,7 @@ import { CustomerPortalPage } from './pages/CustomerPortalPage';
 import { OwnerPortalPage } from './pages/OwnerPortalPage';
 import { AdminPortalPage } from './pages/AdminPortalPage';
 import { PaymentResultPage } from './pages/PaymentResultPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
 
 function SerenaireShell() {
   const { path } = useApp();
@@ -53,12 +54,18 @@ function SerenaireShell() {
     pageView = <DestinationsPage slug={slug} />;
   } else if (path === '/about') {
     pageView = <AboutContactPage />;
+  } else if (path === '/signin' || path === '/login') {
+    pageView = <CustomerPortalPage initialAuthMode="login" />;
+  } else if (path === '/signup' || path === '/register') {
+    pageView = <CustomerPortalPage initialAuthMode="register" />;
   } else if (path === '/account') {
     pageView = <CustomerPortalPage />;
   } else if (path === '/owner') {
     pageView = <OwnerPortalPage />;
   } else if (path === '/admin') {
     pageView = <AdminPortalPage />;
+  } else if (path === '/reset-password') {
+    pageView = <ResetPasswordPage />;
   } else if (path === '/payments/success') {
     pageView = <PaymentResultPage mode="success" />;
   } else if (path === '/payments/cancel') {

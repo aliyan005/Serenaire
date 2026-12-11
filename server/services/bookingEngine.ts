@@ -4,7 +4,7 @@ import type {
   PlatformSettingsRecord,
   RoomAvailabilityRecord,
   RoomTypeRecord,
-} from '../types/domain';
+} from '../types/domain.js';
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 

@@ -5,7 +5,9 @@ let serverPublicClient: SupabaseClient | null = null;
 
 function cleanEnv(raw: string | undefined): string {
   if (!raw) return '';
-  return raw.trim().replace(/^['"]|['"]$/g, '');
+  const cleaned = raw.trim().replace(/^['"]|['"]$/g, '');
+  if (/^<[^>]+>$/.test(cleaned)) return '';
+  return cleaned;
 }
 
 function isValidHttpUrl(value: string): boolean {
@@ -88,4 +90,30 @@ export function getSupabaseServerPublicClient(): SupabaseClient | null {
     }
   }
   return serverPublicClient;
+}
+
+/**
+ * Per-request Supabase client authenticated with the caller's Bearer JWT.
+ * Enforces PostgreSQL RLS policies for that user without requiring service_role.
+ */
+export function getSupabaseUserClient(accessToken: string): SupabaseClient | null {
+  const url = getSupabaseUrl();
+  const key = getPublishableKey();
+  if (!url || !key || !accessToken) return null;
+
+  try {
+    return createClient(url, key, {
+      global: {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      },
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    });
+  } catch {
+    return null;
+  }
 }

@@ -5,7 +5,7 @@ import type {
   HotelRecord,
   PlatformSettingsRecord,
   RoomTypeRecord,
-} from '../types/domain';
+} from '../types/domain.js';
 
 export const DEFAULT_PLATFORM_SETTINGS: PlatformSettingsRecord = {
   commissionPercentage: 12,

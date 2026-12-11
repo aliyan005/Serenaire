@@ -4,16 +4,11 @@ import {
   calculateBookingCommission,
   calculateNights,
   quoteRoomAvailability,
-} from './bookingEngine';
-import { verifyWebhookSignature } from './paymentService';
-import { dbStore } from '../lib/store';
-import {
-  createLocalAccount,
-  signSessionToken,
-  verifyLocalSessionToken,
-  verifyPassword,
-} from '../lib/auth';
-import { DEFAULT_PLATFORM_SETTINGS, INITIAL_ROOMS } from '../data/seedCatalog';
+} from './bookingEngine.js';
+import { verifyWebhookSignature } from './paymentService.js';
+import { dbStore } from '../lib/store.js';
+import { resolveSupabaseToken } from '../lib/auth.js';
+import { DEFAULT_PLATFORM_SETTINGS, INITIAL_ROOMS } from '../data/seedCatalog.js';
 
 describe('Phase 2 Booking Engine, Financials & Security', () => {
   it('calculates exact nights and rejects inverted dates', () => {
@@ -102,24 +97,9 @@ describe('Phase 2 Booking Engine, Financials & Security', () => {
     expect(cancelled.status).toBe('voided');
   });
 
-  it('hashes passwords with scrypt and verifies HMAC session tokens', () => {
-    const profile = createLocalAccount({
-      fullName: 'Zainab Tariq',
-      email: `zainab.${crypto.randomBytes(4).toString('hex')}@example.pk`,
-      password: 'SecurePassword#2026',
-      roles: ['customer'],
-    });
-    expect(profile.roles).toEqual(['customer']);
-
-    const token = signSessionToken({
-      userId: profile.id,
-      email: profile.email,
-      fullName: profile.fullName,
-      roles: profile.roles,
-    });
-    const decoded = verifyLocalSessionToken(token);
-    expect(decoded?.userId).toBe(profile.id);
-    expect(verifyPassword('SecurePassword#2026', 'invalid')).toBe(false);
+  it('rejects empty or forged non-Supabase bearer tokens', async () => {
+    expect(await resolveSupabaseToken('')).toBeNull();
+    expect(await resolveSupabaseToken('forged.local.hmac.token')).toBeNull();
   });
 
   it('verifies Safepay webhook HMAC signatures strictly', () => {

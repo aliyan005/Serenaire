@@ -2,13 +2,18 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { BedDouble, Building2, CalendarX2, CheckCircle2, Mail, PlusCircle } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { apiRequest, formatPkr, formatShortDate } from '../lib/api';
-import { authenticateAccount } from '../lib/authClient';
+import {
+  authenticateAccount,
+  resendVerificationEmail,
+  sendPasswordResetEmail,
+} from '../lib/authClient';
 import type {
   BookingDto,
   DestinationDto,
   HotelDto,
   HotelInquiryDto,
   RoomTypeDto,
+  UserProfile,
 } from '../types/api';
 
 interface CommissionDto {
@@ -35,9 +40,11 @@ export function OwnerPortalPage() {
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authName, setAuthName] = useState('');
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('register');
+  const [authMode, setAuthMode] = useState<'login' | 'register' | 'forgot'>('register');
+  const [needsEmailVerification, setNeedsEmailVerification] = useState(false);
   const [authError, setAuthError] = useState('');
   const [authNotice, setAuthNotice] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
 
   const [owner, setOwner] = useState<{ businessName: string; verificationStatus: string } | null>(null);
   const [properties, setProperties] = useState<HotelDto[]>([]);
@@ -89,9 +96,11 @@ export function OwnerPortalPage() {
   const [onboardStatus, setOnboardStatus] = useState('');
 
   useEffect(() => {
-    apiRequest<{ destinations: DestinationDto[] }>('/api/destinations').then((res) =>
-      setDestinations(res.destinations)
-    );
+    apiRequest<{ destinations: DestinationDto[] }>('/api/destinations')
+      .then((res) => setDestinations(res.destinations))
+      .catch(() => {
+        // Ignore initial destination preload failure
+      });
   }, []);
 
   const loadOwnerDashboard = async (authToken: string) => {
@@ -134,9 +143,16 @@ export function OwnerPortalPage() {
 
   const handleAuth = async (e: FormEvent) => {
     e.preventDefault();
+    setAuthLoading(true);
     setAuthError('');
     setAuthNotice('');
+    setNeedsEmailVerification(false);
     try {
+      if (authMode === 'forgot') {
+        await sendPasswordResetEmail(authEmail);
+        setAuthNotice('If an account exists for that email, a password reset link has been sent.');
+        return;
+      }
       const result = await authenticateAccount({
         mode: authMode,
         email: authEmail,
@@ -146,12 +162,36 @@ export function OwnerPortalPage() {
       });
       if (result.notice) {
         setAuthNotice(result.notice);
+        setNeedsEmailVerification(Boolean(result.requiresEmailVerification));
         setAuthMode('login');
       } else if (result.token && result.user) {
         setSession(result.token, result.user);
       }
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Unable to authenticate owner.');
+      const msg = err instanceof Error ? err.message : 'Unable to authenticate owner.';
+      setAuthError(msg);
+      if (msg.toLowerCase().includes('email not confirmed')) {
+        setNeedsEmailVerification(true);
+      }
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!authEmail.trim()) {
+      setAuthError('Enter your business email address first.');
+      return;
+    }
+    setAuthLoading(true);
+    setAuthError('');
+    try {
+      await resendVerificationEmail(authEmail);
+      setAuthNotice('Verification email resent. Please check your inbox and spam folder.');
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Unable to resend verification email.');
+    } finally {
+      setAuthLoading(false);
     }
   };
 
@@ -160,32 +200,38 @@ export function OwnerPortalPage() {
     if (!token) return;
     setOnboardStatus('');
     try {
-      await apiRequest('/api/owner/register-property', {
-        method: 'POST',
-        token,
-        body: {
-          businessName,
-          city,
-          propertyName,
-          destinationId,
-          category,
-          starRating,
-          address,
-          latitude: 36.3167,
-          longitude: 74.65,
-          phone,
-          whatsappNumber,
-          description,
-          amenities: ['wifi', 'parking', 'restaurant', 'mountain_view'],
-          breakfastIncluded: true,
-          halalFoodAvailable: true,
-          verificationDocumentRef,
-          initialRoomName,
-          initialRoomPricePkr,
-          initialRoomCount,
-          initialRoomMaxGuests,
-        },
-      });
+      const res = await apiRequest<{ user?: UserProfile }>(
+        '/api/owner/register-property',
+        {
+          method: 'POST',
+          token,
+          body: {
+            businessName,
+            city,
+            propertyName,
+            destinationId,
+            category,
+            starRating,
+            address,
+            latitude: 36.3167,
+            longitude: 74.65,
+            phone,
+            whatsappNumber,
+            description,
+            amenities: ['wifi', 'parking', 'restaurant', 'mountain_view'],
+            breakfastIncluded: true,
+            halalFoodAvailable: true,
+            verificationDocumentRef,
+            initialRoomName,
+            initialRoomPricePkr,
+            initialRoomCount,
+            initialRoomMaxGuests,
+          },
+        }
+      );
+      if (res.user) {
+        setSession(token, res.user);
+      }
       setOnboardStatus('Property submitted for administrator approval.');
       await loadOwnerDashboard(token);
       setTab('properties');
@@ -291,18 +337,10 @@ export function OwnerPortalPage() {
           <div className="mt-5 inline-flex p-1 rounded-full bg-[var(--surface-elevated)] border border-[var(--border)]">
             <button
               type="button"
-              onClick={() => setAuthMode('register')}
-              className={`px-4 py-1.5 text-xs font-medium rounded-full cursor-pointer ${
-                authMode === 'register'
-                  ? 'bg-[var(--accent)] text-[var(--accent-text)]'
-                  : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              New Owner
-            </button>
-            <button
-              type="button"
-              onClick={() => setAuthMode('login')}
+              onClick={() => {
+                setAuthMode('login');
+                setAuthError('');
+              }}
               className={`px-4 py-1.5 text-xs font-medium rounded-full cursor-pointer ${
                 authMode === 'login'
                   ? 'bg-[var(--accent)] text-[var(--accent-text)]'
@@ -310,6 +348,20 @@ export function OwnerPortalPage() {
               }`}
             >
               Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('register');
+                setAuthError('');
+              }}
+              className={`px-4 py-1.5 text-xs font-medium rounded-full cursor-pointer ${
+                authMode === 'register'
+                  ? 'bg-[var(--accent)] text-[var(--accent-text)]'
+                  : 'text-[var(--text-secondary)]'
+              }`}
+            >
+              Sign Up
             </button>
           </div>
 
@@ -332,19 +384,56 @@ export function OwnerPortalPage() {
               placeholder="Business Email"
               className="w-full rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg)] px-3.5 py-2.5 text-sm"
             />
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={authPassword}
-              onChange={(e) => setAuthPassword(e.target.value)}
-              placeholder="Password (min. 8 characters)"
-              className="w-full rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg)] px-3.5 py-2.5 text-sm"
-            />
+            {authMode !== 'forgot' && (
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={authPassword}
+                onChange={(e) => setAuthPassword(e.target.value)}
+                placeholder="Password (min. 8 characters)"
+                className="w-full rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg)] px-3.5 py-2.5 text-sm"
+              />
+            )}
+            {authMode === 'login' && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('forgot');
+                    setAuthError('');
+                    setAuthNotice('');
+                  }}
+                  className="text-xs text-[var(--accent)] hover:underline cursor-pointer"
+                >
+                  Forgot password?
+                </button>
+              </div>
+            )}
             {authError && <p className="text-xs text-red-600">{authError}</p>}
             {authNotice && <p className="text-xs text-[var(--accent)]">{authNotice}</p>}
-            <button type="submit" className="btn-serenaire btn-serenaire-primary w-full">
-              {authMode === 'register' ? 'Create Owner Account' : 'Sign In to Owner Portal'}
+            {needsEmailVerification && (
+              <button
+                type="button"
+                onClick={handleResendVerification}
+                disabled={authLoading}
+                className="btn-serenaire btn-serenaire-ghost w-full !py-2 text-xs"
+              >
+                Resend Verification Email
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={authLoading}
+              className="btn-serenaire btn-serenaire-primary w-full"
+            >
+              {authLoading
+                ? 'Please wait...'
+                : authMode === 'register'
+                ? 'Sign Up as Owner'
+                : authMode === 'forgot'
+                ? 'Send Reset Link'
+                : 'Sign In to Owner Portal'}
             </button>
           </form>
         </div>

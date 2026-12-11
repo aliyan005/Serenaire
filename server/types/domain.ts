@@ -26,6 +26,8 @@ export interface ProfileRecord {
   fullName: string;
   email: string;
   phone?: string;
+  emailVerified?: boolean;
+  phoneVerified?: boolean;
   avatarUrl?: string;
   preferredLanguage: 'en' | 'ur';
   roles: UserRole[];

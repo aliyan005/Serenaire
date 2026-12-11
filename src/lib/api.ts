@@ -29,11 +29,27 @@ export async function apiRequest<T>(
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
   });
 
-  const data = (await res.json().catch(() => ({}))) as { error?: string } & T;
-  if (!res.ok) {
-    throw new ApiError(res.status, data.error || `Request failed (${res.status})`);
+  const contentType = res.headers.get('content-type') ?? '';
+  const rawText = await res.text();
+  let parsed: ({ error?: string } & T) | null = null;
+  if (rawText) {
+    try {
+      parsed = JSON.parse(rawText) as { error?: string } & T;
+    } catch {
+      parsed = null;
+    }
   }
-  return data;
+
+  if (!res.ok) {
+    throw new ApiError(res.status, parsed?.error || `Request failed (${res.status})`);
+  }
+  if (rawText && parsed === null) {
+    throw new ApiError(
+      res.status,
+      `Expected JSON from ${path} but received ${contentType || 'non-JSON response'}.`
+    );
+  }
+  return (parsed ?? {}) as T;
 }
 
 export function formatPkr(amount: number, locale: Locale = 'en'): string {

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ShieldAlert, Sidebar } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { apiRequest, formatPkr, formatShortDate } from '../lib/api';
+import { authenticateAdmin, sendPasswordResetEmail } from '../lib/authClient';
 import type {
   BookingDto,
   DestinationDto,
@@ -10,7 +11,6 @@ import type {
   PaymentDto,
   PaymentTransactionDto,
   ReviewDto,
-  UserProfile,
 } from '../types/api';
 
 type AdminSection =
@@ -80,11 +80,12 @@ export function AdminPortalPage() {
     user?.roles.some((r) => r === 'admin' || r === 'super_admin')
   );
 
-  const [adminConfigured, setAdminConfigured] = useState<boolean | null>(null);
-  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [passcode, setPasscode] = useState('');
+  const [password, setPassword] = useState('');
+  const [forgotMode, setForgotMode] = useState(false);
+  const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [section, setSection] = useState<AdminSection>('overview');
@@ -130,12 +131,6 @@ export function AdminPortalPage() {
   const [destRegion, setDestRegion] = useState('Gilgit-Baltistan');
   const [destDesc, setDestDesc] = useState('');
   const [destMsg, setDestMsg] = useState('');
-
-  useEffect(() => {
-    apiRequest<{ adminConfigured: boolean }>('/api/auth/admin-status').then((res) =>
-      setAdminConfigured(res.adminConfigured)
-    );
-  }, []);
 
   const loadAdminData = async (authToken: string) => {
     const [ov, ht, ow, cust, bk, payRes, cm, rv, dt, msgs, logs, st] = await Promise.all([
@@ -191,23 +186,20 @@ export function AdminPortalPage() {
   const handleAdminAuth = async (e: FormEvent) => {
     e.preventDefault();
     setAuthError('');
+    setAuthNotice('');
+    setAuthLoading(true);
     try {
-      const endpoint =
-        adminConfigured === false
-          ? '/api/auth/bootstrap-admin'
-          : '/api/auth/admin-login';
-      const body =
-        adminConfigured === false
-          ? { fullName, email, passcode }
-          : { email, passcode };
-      const res = await apiRequest<{ token: string; user: UserProfile }>(endpoint, {
-        method: 'POST',
-        body,
-      });
+      if (forgotMode) {
+        await sendPasswordResetEmail(email);
+        setAuthNotice('If an administrator account exists for that email, a password reset link has been sent.');
+        return;
+      }
+      const res = await authenticateAdmin(email, password);
       setSession(res.token, res.user);
-      setAdminConfigured(true);
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Admin authentication failed.');
+    } finally {
+      setAuthLoading(false);
     }
   };
 
@@ -337,50 +329,72 @@ export function AdminPortalPage() {
             <ShieldAlert className="w-4 h-4" aria-hidden="true" />
             <span>Executive Governance Console</span>
           </div>
-          <h1 className="font-display text-3xl font-semibold">
-            {adminConfigured === false
-              ? 'Claim Initial Administrator Access'
-              : 'Administrator Sign In'}
-          </h1>
+          <h1 className="font-display text-3xl font-semibold">Administrator Sign In</h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            {adminConfigured === false
-              ? 'No administrator passcode is configured yet. Set the first server-verified administrator credential (minimum 10 characters).'
-              : 'Server-verified administrator credentials required.'}
+            Sign in with your Supabase-verified administrator account. Administrator role and active status are enforced server-side.
           </p>
 
-          <form onSubmit={handleAdminAuth} className="mt-5 space-y-3.5">
-            {adminConfigured === false && (
+          {token && !isAdmin ? (
+            <div className="mt-5 space-y-4">
+              <p className="text-xs text-red-600">
+                Your current account ({user?.email}) does not have active administrator privileges.
+              </p>
+              <button
+                type="button"
+                onClick={logout}
+                className="btn-serenaire btn-serenaire-primary w-full"
+              >
+                Sign Out &amp; Switch Account
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={handleAdminAuth} className="mt-5 space-y-3.5">
               <input
-                type="text"
+                type="email"
                 required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Administrator Full Name"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Administrator Email"
                 className="w-full rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg)] px-3.5 py-2.5 text-sm"
               />
-            )}
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Admin Email"
-              className="w-full rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg)] px-3.5 py-2.5 text-sm"
-            />
-            <input
-              type="password"
-              required
-              minLength={10}
-              value={passcode}
-              onChange={(e) => setPasscode(e.target.value)}
-              placeholder="Administrator Passcode (10+ characters)"
-              className="w-full rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg)] px-3.5 py-2.5 text-sm"
-            />
-            {authError && <p className="text-xs text-red-600">{authError}</p>}
-            <button type="submit" className="btn-serenaire btn-serenaire-primary w-full">
-              {adminConfigured === false ? 'Claim Admin & Enter Console' : 'Enter Admin Console'}
-            </button>
-          </form>
+              {!forgotMode && (
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Administrator Password"
+                  className="w-full rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg)] px-3.5 py-2.5 text-sm"
+                />
+              )}
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotMode((v) => !v);
+                    setAuthError('');
+                    setAuthNotice('');
+                  }}
+                  className="text-xs text-[var(--accent)] hover:underline cursor-pointer"
+                >
+                  {forgotMode ? 'Back to Sign In' : 'Forgot password?'}
+                </button>
+              </div>
+              {authError && <p className="text-xs text-red-600">{authError}</p>}
+              {authNotice && <p className="text-xs text-[var(--accent)]">{authNotice}</p>}
+              <button
+                type="submit"
+                disabled={authLoading}
+                className="btn-serenaire btn-serenaire-primary w-full"
+              >
+                {authLoading
+                  ? 'Please wait...'
+                  : forgotMode
+                  ? 'Send Reset Link'
+                  : 'Enter Admin Console'}
+              </button>
+            </form>
+          )}
         </div>
       </section>
     );

@@ -2,22 +2,22 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import {
-  listLocalProfiles,
+  listSupabaseProfiles,
   requireRole,
-  updateLocalProfile,
+  toggleUserSuspension,
   type AuthenticatedRequest,
-} from '../lib/auth';
-import { dbStore } from '../lib/store';
-import { syncSettingsToSupabase } from '../lib/supabaseSync';
-import { processAdminPaymentRefund } from '../services/paymentOrchestrator';
+} from '../lib/auth.js';
+import { dbStore } from '../lib/store.js';
+import { syncSettingsToSupabase } from '../lib/supabaseSync.js';
+import { processAdminPaymentRefund } from '../services/paymentOrchestrator.js';
 
 export const adminRouter = Router();
 
 // Strictly enforced server-side admin role verification on all routes
 adminRouter.use(requireRole('admin', 'super_admin'));
 
-adminRouter.get('/overview', (_req, res) => {
-  const profiles = listLocalProfiles();
+adminRouter.get('/overview', async (req: AuthenticatedRequest, res) => {
+  const profiles = await listSupabaseProfiles(req.auth!);
   const customersCount = profiles.filter((p) => p.roles.includes('customer')).length;
   const approvedHotels = dbStore.hotels.filter(
     (h) => h.status === 'approved' && !h.isSuspended
@@ -197,9 +197,10 @@ adminRouter.post('/owners/:ownerId/decision', (req: AuthenticatedRequest, res) =
   res.json({ owner });
 });
 
-adminRouter.get('/customers', (_req, res) => {
+adminRouter.get('/customers', async (req: AuthenticatedRequest, res) => {
   // Never expose password hashes or auth secrets
-  const customers = listLocalProfiles().map((p) => ({
+  const profiles = await listSupabaseProfiles(req.auth!);
+  const customers = profiles.map((p) => ({
     id: p.id,
     fullName: p.fullName,
     email: p.email,
@@ -212,15 +213,15 @@ adminRouter.get('/customers', (_req, res) => {
   res.json({ customers });
 });
 
-adminRouter.post('/customers/:id/toggle-suspension', (req: AuthenticatedRequest, res) => {
-  const existing = listLocalProfiles().find((p) => p.id === req.params.id);
+adminRouter.post('/customers/:id/toggle-suspension', async (req: AuthenticatedRequest, res) => {
+  const targetId = String(req.params.id);
+  const profiles = await listSupabaseProfiles(req.auth!);
+  const existing = profiles.find((p) => p.id === targetId);
   if (!existing) {
     res.status(404).json({ error: 'Customer not found.' });
     return;
   }
-  const updated = updateLocalProfile(existing.id, {
-    isSuspended: !existing.isSuspended,
-  });
+  const updated = await toggleUserSuspension(req.auth!, existing.id);
   dbStore.appendAuditLog({
     adminId: req.auth!.userId,
     action: updated?.isSuspended ? 'customer.suspend' : 'customer.reactivate',

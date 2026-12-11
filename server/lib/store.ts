@@ -6,14 +6,14 @@ import {
   INITIAL_HOTELS,
   INITIAL_OWNERS,
   INITIAL_ROOMS,
-} from '../data/seedCatalog';
-import { hasSupabaseServiceRole } from './supabase';
-import { getSupabaseSyncStatus, syncAuditLogToSupabase } from './supabaseSync';
+} from '../data/seedCatalog.js';
+import { hasSupabaseServiceRole } from './supabase.js';
+import { getSupabaseSyncStatus, syncAuditLogToSupabase } from './supabaseSync.js';
 import {
   calculateBookingCommission,
   enumerateStayDates,
   quoteRoomAvailability,
-} from '../services/bookingEngine';
+} from '../services/bookingEngine.js';
 import type {
   AttractionRecord,
   AuditLogRecord,
@@ -36,7 +36,7 @@ import type {
   RoomAvailabilityRecord,
   RoomTypeRecord,
   SettlementRecord,
-} from '../types/domain';
+} from '../types/domain.js';
 
 class SerenaireDataStore {
   destinations: DestinationRecord[] = structuredClone(INITIAL_DESTINATIONS);

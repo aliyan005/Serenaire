@@ -1,4 +1,4 @@
-import { getSupabaseAdminClient, hasSupabaseServiceRole } from './supabase';
+import { getSupabaseAdminClient, hasSupabaseServiceRole } from './supabase.js';
 import type {
   AuditLogRecord,
   BookingRecord,
@@ -10,7 +10,7 @@ import type {
   PaymentTransactionRecord,
   PlatformSettingsRecord,
   RefundRecord,
-} from '../types/domain';
+} from '../types/domain.js';
 
 export interface SupabaseSyncStatus {
   configured: boolean;

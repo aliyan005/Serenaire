@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { Request } from 'express';
 import { Safepay } from '@sfpy/node-sdk';
-import type { PaymentEnvironment, PaymentProvider } from '../types/domain';
+import type { PaymentEnvironment, PaymentProvider } from '../types/domain.js';
 
 export type SafepayEnvMode = 'sandbox' | 'production';
 

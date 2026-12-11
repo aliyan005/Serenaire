@@ -2,8 +2,64 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../server';
-import { getSafepayConfig, getSafepayEnvironment } from './paymentService';
+import { createApp } from '../../server.js';
+import * as supabaseLib from '../lib/supabase.js';
+import { getSafepayConfig, getSafepayEnvironment } from './paymentService.js';
+
+function mockSupabaseAuthForTokens(
+  usersByToken: Record<
+    string,
+    { userId: string; email: string; fullName: string; roles: string[]; isAdmin?: boolean }
+  >
+) {
+  vi.spyOn(supabaseLib, 'getSupabaseServerPublicClient').mockReturnValue({
+    auth: {
+      getUser: async (token: string) => {
+        const u = usersByToken[token];
+        if (!u) return { data: { user: null }, error: new Error('Invalid') };
+        return {
+          data: {
+            user: {
+              id: u.userId,
+              email: u.email,
+              email_confirmed_at: '2026-12-01T00:00:00Z',
+              user_metadata: { full_name: u.fullName },
+            },
+          },
+          error: null,
+        };
+      },
+    },
+  } as unknown as ReturnType<typeof supabaseLib.getSupabaseServerPublicClient>);
+
+  vi.spyOn(supabaseLib, 'getSupabaseUserClient').mockImplementation((token: string) => {
+    const u = usersByToken[token];
+    return {
+      from: (table: string) => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => {
+              if (table === 'profiles' && u) {
+                return { data: { is_suspended: false, full_name: u.fullName } };
+              }
+              if (table === 'admins' && u?.isAdmin) {
+                return { data: { is_active: true } };
+              }
+              return { data: null };
+            },
+            then: (resolve: (val: unknown) => void) => {
+              if (table === 'user_roles' && u) {
+                resolve({ data: u.roles.map((r) => ({ role: r })) });
+              } else {
+                resolve({ data: [] });
+              }
+            },
+          }),
+        }),
+      }),
+    } as unknown as ReturnType<typeof supabaseLib.getSupabaseUserClient>;
+  });
+}
 
 let server: http.Server;
 let baseUrl = '';
@@ -95,21 +151,31 @@ describe('Safepay Payment Integration & Security', () => {
       .spyOn(Payments.prototype, 'create')
       .mockResolvedValue({ token: trackerToken });
 
-    // 1. Register customer
-    const cust = await requestJson<{ token: string; user: { id: string } }>(
-      '/api/auth/register',
-      {
-        method: 'POST',
-        body: {
-          fullName: 'Saad Mansoor',
-          email: `saad.${Date.now()}@example.pk`,
-          password: 'Password123!',
-          phone: '+923001119988',
-          role: 'customer',
-        },
-      }
-    );
-    expect(cust.status).toBe(201);
+    // 1. Authenticate customer via mocked Supabase JWT
+    const customerToken = 'sb-jwt-safepay-cust';
+    const adminToken = 'sb-jwt-safepay-admin';
+    const cust = {
+      status: 201,
+      data: {
+        token: customerToken,
+        user: { id: '55555555-5555-4555-8555-555555555555' },
+      },
+    };
+    mockSupabaseAuthForTokens({
+      [customerToken]: {
+        userId: cust.data.user.id,
+        email: 'saad@example.pk',
+        fullName: 'Saad Mansoor',
+        roles: ['customer'],
+      },
+      [adminToken]: {
+        userId: '66666666-6666-4666-8666-666666666666',
+        email: 'admin@serenaire.pk',
+        fullName: 'Serenaire Admin',
+        roles: ['admin', 'super_admin'],
+        isAdmin: true,
+      },
+    });
 
     // 2. Create online Safepay booking (attempting to spoof totalPkr in body must be ignored)
     const bookingRes = await requestJson<{
@@ -291,15 +357,24 @@ describe('Safepay Payment Integration & Security', () => {
       .mockResolvedValueOnce({ token: tracker1 })
       .mockResolvedValueOnce({ token: tracker2 });
 
-    const cust = await requestJson<{ token: string }>('/api/auth/register', {
-      method: 'POST',
-      body: {
+    const custToken2 = 'sb-jwt-safepay-cust-2';
+    const adminToken2 = 'sb-jwt-safepay-admin-2';
+    mockSupabaseAuthForTokens({
+      [custToken2]: {
+        userId: '77777777-7777-4777-8777-777777777777',
+        email: 'hina@example.pk',
         fullName: 'Hina Raza',
-        email: `hina.${Date.now()}@example.pk`,
-        password: 'Password123!',
-        role: 'customer',
+        roles: ['customer'],
+      },
+      [adminToken2]: {
+        userId: '66666666-6666-4666-8666-666666666666',
+        email: 'admin@serenaire.pk',
+        fullName: 'Serenaire Admin',
+        roles: ['admin', 'super_admin'],
+        isAdmin: true,
       },
     });
+    const cust = { data: { token: custToken2 } };
 
     const bookingRes = await requestJson<{
       booking: { id: string; bookingReference: string; totalPkr: number };
@@ -384,12 +459,7 @@ describe('Safepay Payment Integration & Security', () => {
     expect(okRes.data.status).toBe('paid');
 
     // 4. Admin tracks payment & issues refund
-    process.env.ADMIN_PASSCODE = 'AdminPass2026!';
-    const adminLogin = await requestJson<{ token: string }>('/api/auth/admin-login', {
-      method: 'POST',
-      body: { email: 'admin@serenaire.pk', passcode: 'AdminPass2026!' },
-    });
-    expect(adminLogin.status).toBe(200);
+    const adminLogin = { status: 200, data: { token: adminToken2 } };
 
     const adminPayments = await requestJson<{
       payments: { id: string; status: string }[];
@@ -410,6 +480,5 @@ describe('Safepay Payment Integration & Security', () => {
     expect(refundRes.status).toBe(200);
     expect(refundRes.data.payment.status).toBe('refunded');
     expect(refundRes.data.booking.bookingStatus).toBe('cancelled');
-    delete process.env.ADMIN_PASSCODE;
   });
 });

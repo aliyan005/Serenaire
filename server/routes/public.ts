@@ -1,15 +1,15 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
-import { dbStore } from '../lib/store';
-import { optionalAuth, rateLimit, type AuthenticatedRequest } from '../lib/auth';
-import { quoteRoomAvailability } from '../services/bookingEngine';
-import { getPaymentProvidersStatus } from '../services/paymentService';
+import { dbStore } from '../lib/store.js';
+import { optionalAuth, rateLimit, type AuthenticatedRequest } from '../lib/auth.js';
+import { quoteRoomAvailability } from '../services/bookingEngine.js';
+import { getPaymentProvidersStatus } from '../services/paymentService.js';
 import {
   syncContactMessageToSupabase,
   syncInquiryToSupabase,
   syncNewsletterToSupabase,
-} from '../lib/supabaseSync';
+} from '../lib/supabaseSync.js';
 
 export const publicRouter = Router();
 
